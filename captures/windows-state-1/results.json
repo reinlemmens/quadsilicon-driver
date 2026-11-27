@@ -1,0 +1,349 @@
+{
+ "implementation": "roland-windows-1.5.3",
+ "cases": {
+  "read-block": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "locut-ch1-1": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "locut-ch1-0": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "phase-ch1-1": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "phase-ch1-0": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "sens-ch1-62": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "sens-ch1-108": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "sens-ch1-0": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "comp-ch1-1": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "comp-ch1-0": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "gate-ch1-30": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "gate-ch1-50": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "gate-ch1-0": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "attack-ch1-0": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "attack-ch1-25": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "attack-ch1-5": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "release-ch1-0": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "release-ch1-45": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "release-ch1-20": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "threshold-ch1-0": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "threshold-ch1-50": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "threshold-ch1-30": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "ratio-ch1-0": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "ratio-ch1-8": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "ratio-ch1-4": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "gain-ch1-74": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "gain-ch1-0": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "gain-ch1-50": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "locut-ch2-1": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "locut-ch2-0": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "phase-ch2-1": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "phase-ch2-0": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "sens-ch2-62": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "sens-ch2-108": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "sens-ch2-0": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "comp-ch2-1": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "comp-ch2-0": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "gate-ch2-30": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "gate-ch2-50": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "gate-ch2-0": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "attack-ch2-0": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "attack-ch2-25": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "attack-ch2-5": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "release-ch2-0": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "release-ch2-45": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "release-ch2-20": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "threshold-ch2-0": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "threshold-ch2-50": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "threshold-ch2-30": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "ratio-ch2-0": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "ratio-ch2-8": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "ratio-ch2-4": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "gain-ch2-74": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "gain-ch2-0": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "gain-ch2-50": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "link-1": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "link-0": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "mix-0-200000": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "mix-0-100000": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "mix-0-000000": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "mix-0-7fffff": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "mix-1-200000": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "mix-1-100000": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "mix-1-000000": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "mix-1-7fffff": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "mix-2-200000": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "mix-2-100000": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "mix-2-000000": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "mix-2-7fffff": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "digital-in-0": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "digital-in-1": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "digital-out-1": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "digital-out-2": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "digital-out-0": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "asens-mode-0": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "asens-mode-1": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "asens-margin-6": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "asens-margin-12": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "asens-margin-0": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "asens-button": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "meters-on": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "rate-48000": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "rate-96000": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "rate-192000": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "rate-44100": {
+   "status": "PASS",
+   "method": "state+etw (no payload)"
+  },
+  "initialize": {
+   "status": "SKIP",
+   "reason": "not run"
+  }
+ }
+}

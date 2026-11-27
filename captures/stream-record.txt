@@ -1,0 +1,8 @@
+streaming 44100 Hz: play alt 1 4 ch (max 112 B), cap alt 1 6 ch (max 168 B), 8000 pkt/s
+captured 220587 frames (5.00 s) in 40016 packets, played 40144 packets
+  in 1 peak -65.6 dBFS
+  in 2 peak -81.6 dBFS
+  in 3 peak -138.5 dBFS
+  in 4 peak -138.5 dBFS
+  in 5 peak -69.4 dBFS
+  in 6 peak -69.4 dBFS

@@ -1,0 +1,13 @@
+# Roland driver binaries: reference material only, not redistributable
+vendor/
+.DS_Store
+build/
+__pycache__/
+# Maintainer-only reverse-engineering notes and reference-driver tooling: kept local, never published
+docs/protocol.md
+docs/windows-driver-interface.md
+docs/capture-plan.md
+docs/capture-log-template.md
+tools/conformance/windows/
+# Local audio captures
+captures/*.wav

@@ -1,0 +1,71 @@
+device 0582:012f bcdUSB 200 class ff speed 3 configs 1
+config 1: 5 interfaces
+  iface 0 alt 0 class ff/01/02 eps 0
+    extra: 06 24 f1 01 00 00 
+  iface 0 alt 1 class ff/01/02 eps 1
+    extra: 07 24 01 01 00 01 01 0b 24 02 01 04 04 18 01 44
+        ac 00 
+    ep 0x05 iso attr 0x05 maxpkt 0x0070 interval 1 (112 bytes/interval)
+      extra: 07 25 01 00 00 00 00 
+  iface 0 alt 2 class ff/01/02 eps 1
+    extra: 07 24 01 01 00 01 01 0b 24 02 01 04 04 18 01 80
+        bb 00 
+    ep 0x05 iso attr 0x05 maxpkt 0x0070 interval 1 (112 bytes/interval)
+      extra: 07 25 01 00 00 00 00 
+  iface 0 alt 3 class ff/01/02 eps 1
+    extra: 07 24 01 01 00 01 01 0b 24 02 01 04 04 18 01 00
+        77 01 
+    ep 0x05 iso attr 0x05 maxpkt 0x00d0 interval 1 (208 bytes/interval)
+      extra: 07 25 01 00 00 00 00 
+  iface 0 alt 4 class ff/01/02 eps 1
+    extra: 07 24 01 01 00 01 01 0b 24 02 01 02 04 18 01 00
+        ee 02 
+    ep 0x05 iso attr 0x05 maxpkt 0x00c8 interval 1 (200 bytes/interval)
+      extra: 07 25 01 00 00 00 00 
+  iface 1 alt 0 class ff/01/02 eps 0
+  iface 1 alt 1 class ff/01/02 eps 1
+    extra: 07 24 01 01 00 01 01 0b 24 02 01 06 04 18 01 44
+        ac 00 
+    ep 0x85 iso attr 0x25 maxpkt 0x00a8 interval 1 (168 bytes/interval)
+      extra: 07 25 01 00 00 00 00 
+  iface 1 alt 2 class ff/01/02 eps 1
+    extra: 07 24 01 01 00 01 01 0b 24 02 01 06 04 18 01 80
+        bb 00 
+    ep 0x85 iso attr 0x25 maxpkt 0x00a8 interval 1 (168 bytes/interval)
+      extra: 07 25 01 00 00 00 00 
+  iface 1 alt 3 class ff/01/02 eps 1
+    extra: 07 24 01 01 00 01 01 0b 24 02 01 06 04 18 01 00
+        77 01 
+    ep 0x85 iso attr 0x25 maxpkt 0x0138 interval 1 (312 bytes/interval)
+      extra: 07 25 01 00 00 00 00 
+  iface 1 alt 4 class ff/01/02 eps 1
+    extra: 07 24 01 01 00 01 01 0b 24 02 01 02 04 18 01 00
+        ee 02 
+    ep 0x85 iso attr 0x25 maxpkt 0x00c8 interval 1 (200 bytes/interval)
+      extra: 07 25 01 00 00 00 00 
+  iface 2 alt 0 class ff/01/03 eps 2
+    extra: 06 24 f1 02 01 01 
+    ep 0x06 bulk attr 0x02 maxpkt 0x0200 interval 1
+    ep 0x86 bulk attr 0x02 maxpkt 0x0200 interval 1
+  iface 2 alt 1 class ff/01/03 eps 2
+    ep 0x06 interrupt attr 0x03 maxpkt 0x0200 interval 4
+    ep 0x86 interrupt attr 0x03 maxpkt 0x0200 interval 4
+  iface 3 alt 0 class ff/01/04 eps 0
+  iface 3 alt 1 class ff/01/04 eps 1
+    ep 0x82 interrupt attr 0x03 maxpkt 0x0008 interval 4
+  iface 4 alt 0 class ff/01/05 eps 0
+  iface 4 alt 1 class ff/01/05 eps 1
+    ep 0x81 interrupt attr 0x03 maxpkt 0x0008 interval 1
+  iface 4 alt 2 class ff/01/05 eps 1
+    ep 0x81 interrupt attr 0x03 maxpkt 0x0008 interval 2
+  iface 4 alt 3 class ff/01/05 eps 1
+    ep 0x81 interrupt attr 0x03 maxpkt 0x0008 interval 3
+  iface 4 alt 4 class ff/01/05 eps 1
+    ep 0x81 interrupt attr 0x03 maxpkt 0x0008 interval 4
+rate: 44100 Hz, status 0x00
+layout  44100: play alt 1 4 ch 112 B, cap alt 1 6 ch 168 B, 8000 packets/s
+layout  48000: play alt 2 4 ch 112 B, cap alt 2 6 ch 168 B, 8000 packets/s
+layout  88200: LIBUSB_ERROR_NOT_SUPPORTED
+layout  96000: play alt 3 4 ch 208 B, cap alt 3 6 ch 312 B, 8000 packets/s
+layout 176400: LIBUSB_ERROR_NOT_SUPPORTED
+layout 192000: play alt 4 2 ch 200 B, cap alt 4 2 ch 200 B, 8000 packets/s
