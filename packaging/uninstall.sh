@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Sweele bv
 set -eu
+[ "$(id -u)" -eq 0 ] || { echo "Run as root: sudo $0" >&2; exit 1; }
 PLIST=/Library/LaunchDaemons/com.quadsilicon.daemon.plist
 launchctl bootout system "$PLIST" 2>/dev/null || true
 rm -f "$PLIST" /usr/local/bin/quadctl

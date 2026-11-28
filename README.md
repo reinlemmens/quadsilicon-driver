@@ -28,16 +28,34 @@ run on Apple Silicon; QuadSilicon makes the interface usable again without a ker
 - **Control panel** (`QuadSilicon.app`): the device's preamp, compressor and mixer settings
   with live level meters.
 
-## Build and install
+## Install
+
+Needs macOS 14 (Sonoma) or newer on Apple Silicon, and the Xcode Command Line Tools
+(`xcode-select --install`).
+
+### With Homebrew
 
 ```bash
-make && make test
-build/quadctl probe          # with the device connected
-make panel                   # open the control panel
+brew install reinlemmens/tap/quadsilicon
+sudo quadsilicon-install
 ```
 
-Install steps and the hardware bring-up checklist are in [docs/driver.md](docs/driver.md).
-Builds are ad-hoc signed, so build from source on the Mac you install on.
+Homebrew builds QuadSilicon on your Mac. `sudo quadsilicon-install` then puts the Core Audio
+plug-in, MIDI driver, helper daemon and `QuadSilicon.app` in place; Homebrew cannot do that
+step itself because it needs root. After a `brew upgrade quadsilicon`, run it again.
+To remove: `sudo quadsilicon-uninstall`, then `brew uninstall quadsilicon`.
+
+### From source
+
+```bash
+brew install libusb
+make && make test
+build/quadctl probe          # with the device connected
+make install                 # asks for your password
+```
+
+The hardware bring-up checklist is in [docs/driver.md](docs/driver.md). There is no prebuilt
+download yet: builds are ad-hoc signed, which only works on the Mac that built them.
 
 ## License
 

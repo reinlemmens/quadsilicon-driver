@@ -5,6 +5,9 @@ LIBUSB_PREFIX ?= $(shell brew --prefix libusb 2>/dev/null || echo /opt/homebrew/
 ARCH    ?= arm64
 # Static libusb from Homebrew targets the host OS; match it to avoid linker warnings.
 MACOS_MIN ?= $(shell sw_vers -productVersion | cut -d. -f1).0
+ifneq ($(shell test $(firstword $(subst ., ,$(MACOS_MIN))) -ge 14 && echo ok),ok)
+$(error QuadSilicon needs macOS 14 (Sonoma) or newer, MACOS_MIN is $(MACOS_MIN))
+endif
 CC      := clang
 CFLAGS  := -arch $(ARCH) -mmacosx-version-min=$(MACOS_MIN) -O2 -g -Wall -Wextra -Wno-unused-parameter \
            -I$(LIBUSB_PREFIX)/include/libusb-1.0
