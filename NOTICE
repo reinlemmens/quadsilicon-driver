@@ -6,3 +6,7 @@ This product is licensed under the Apache License, Version 2.0 (see LICENSE).
 QuadSilicon is an independent project. It is not affiliated with, endorsed by or supported
 by Roland Corporation. Roland and QUAD-CAPTURE are trademarks of Roland Corporation, used
 here only to identify the hardware this software works with.
+
+Binary builds statically link libusb (https://libusb.info), licensed under the GNU Lesser
+General Public License version 2.1. The complete source of QuadSilicon is published with
+it, so you can rebuild and relink it against a modified libusb with `make`.

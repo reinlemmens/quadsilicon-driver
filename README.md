@@ -30,8 +30,7 @@ run on Apple Silicon; QuadSilicon makes the interface usable again without a ker
 
 ## Install
 
-Needs macOS 14 (Sonoma) or newer on Apple Silicon, and the Xcode Command Line Tools
-(`xcode-select --install`).
+Needs macOS 14 (Sonoma) or newer on Apple Silicon.
 
 ### With Homebrew
 
@@ -40,12 +39,16 @@ brew install reinlemmens/tap/quadsilicon
 sudo quadsilicon-install
 ```
 
-Homebrew builds QuadSilicon on your Mac. `sudo quadsilicon-install` then puts the Core Audio
-plug-in, MIDI driver, helper daemon and `QuadSilicon.app` in place; Homebrew cannot do that
-step itself because it needs root. After a `brew upgrade quadsilicon`, run it again.
-To remove: `sudo quadsilicon-uninstall`, then `brew uninstall quadsilicon`.
+Homebrew installs a prebuilt version on macOS 15 and 26. On macOS 14 it builds from source,
+which needs the Xcode Command Line Tools (`xcode-select --install`).
+
+`sudo quadsilicon-install` then puts the Core Audio plug-in, MIDI driver, helper daemon and
+`QuadSilicon.app` in place; Homebrew cannot do that step itself because it needs root.
+After a `brew upgrade quadsilicon`, run it again. To remove: `sudo quadsilicon-uninstall`, then `brew uninstall quadsilicon`.
 
 ### From source
+
+Needs the Xcode Command Line Tools (`xcode-select --install`).
 
 ```bash
 brew install libusb
@@ -54,8 +57,9 @@ build/quadctl probe          # with the device connected
 make install                 # asks for your password
 ```
 
-The hardware bring-up checklist is in [docs/driver.md](docs/driver.md). There is no prebuilt
-download yet: builds are ad-hoc signed, which only works on the Mac that built them.
+The hardware bring-up checklist is in [docs/driver.md](docs/driver.md). There is no
+standalone download (.pkg) yet: that needs an Apple-notarized build, and an unnotarized
+download is blocked by Gatekeeper. Homebrew's prebuilt versions are not affected.
 
 ## License
 
