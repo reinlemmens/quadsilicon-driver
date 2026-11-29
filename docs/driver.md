@@ -127,6 +127,13 @@ changes the panel makes are logged in the message log.
   transfer with silence so the capture frame counter stays on the device clock. The event
   loop runs with real-time priority (`quad_thread_realtime`). Measured over 2 minutes:
   8 × 8 packets had 4 dropouts, 8 × 16 had none.
+- **Output volume**: the device has no USB volume control (OUTPUT is an analog knob), so the
+  plug-in has a software volume and mute on the output: macOS's volume slider and keys work.
+  It scales all 4 playback channels before they go into `out_ring`, ramping over one IO
+  buffer to avoid zipper noise. Curve dB = −64 × (1 − s)², s = slider position 0–1 (half
+  is −16 dB, 0 is silence; `src/driver/qs_volume.h`). Values are kept with
+  `WriteToStorage` and restored when coreaudiod starts. At full volume samples pass through
+  unchanged.
 - **Mixer/DSP**: Roland DT1/RQ1 SysEx on USB-MIDI cable 1 of the MIDI interface (2).
 
 ## Tunables (environment of quadsilicond or quadctl)
@@ -173,7 +180,8 @@ they appear, raise `QS_PKTS` or `QS_XFERS` (more latency, more margin).
 - The CoreMIDI driver (`QuadSilicon MIDI.plugin`, MIDI jacks via the daemon on cable 0) is not yet tested on hardware.
 - Most control-panel writes, the panel's Auto-Sens button and Initialize are untested on
   hardware. Front-panel SENS knobs and AUTO-SENS do report to the panel.
-- Hardware-only, not visible to software: MONO, MIX and OUTPUT (front), PHANTOM, Hi-Z and
+- Hardware-only, not visible to software: MONO, MIX and OUTPUT (front; the Mac's volume is a
+  separate software stage before it), PHANTOM, Hi-Z and
   GROUND LIFT (rear). The panel's Input Mixer faders feed the direct mixer; the MIX knob then
   balances them against computer playback.
 - The "allstat" status record (sample-rate/lock status) is not read; its endpoint is unknown.

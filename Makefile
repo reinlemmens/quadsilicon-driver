@@ -34,7 +34,7 @@ $(B)/quadsilicond: src/daemon/quadsilicond.c $(LIBQUAD) src/common/qs_shm.h src/
 	$(CC) $(CFLAGS) -o $@ src/daemon/quadsilicond.c src/libquad/quad.c $(LIBUSB)
 	codesign -f -s - $@
 
-$(DRIVER): src/driver/QuadSilicon.c src/driver/Info.plist src/common/qs_shm.h | $(B)
+$(DRIVER): src/driver/QuadSilicon.c src/driver/qs_volume.h src/driver/Info.plist src/common/qs_shm.h | $(B)
 	rm -rf $@
 	mkdir -p $@/Contents/MacOS $@/Contents/Resources
 	cp src/driver/Info.plist $@/Contents/Info.plist
@@ -85,6 +85,8 @@ test: $(B)/panel-c.o | $(B)
 	mkdir -p $(B)/conformance
 	$(CC) $(CFLAGS) -O0 -o $(B)/test_libquad tests/test_libquad.c src/libquad/quad.c $(LIBUSB)
 	$(B)/test_libquad && echo "libquad tests passed"
+	$(CC) $(CFLAGS) -O0 -o $(B)/test_volume tests/test_volume.c
+	$(B)/test_volume && echo "volume tests passed"
 	swiftc -swift-version 5 -parse-as-library -target $(ARCH)-apple-macos$(MACOS_MIN) \
 	    -Xcc -fmodule-map-file=src/panel/module.modulemap -I src/panel \
 	    -o $(B)/test_panel tests/test_panel.swift src/panel/Params.swift src/panel/Incoming.swift src/panel/Device.swift \

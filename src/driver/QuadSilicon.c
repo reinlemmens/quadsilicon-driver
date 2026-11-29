@@ -14,8 +14,12 @@
 //   - an input ring (6 ch) and an output ring (4 ch) of interleaved float32, both indexed by
 //     device sample time modulo QS_RING_FRAMES.
 //
-// The object tree is the NullAudio shape without a box and without controls:
-//   plug-in (kAudioObjectPlugInObject) -> device -> { input stream, output stream }
+// The object tree is the NullAudio shape without a box:
+//   plug-in (kAudioObjectPlugInObject) -> device -> { input stream, output stream,
+//                                                     output volume, output mute }
+// The volume and mute controls are software: the device has no USB volume (its OUTPUT knob is
+// analog), so DoIOOperation scales playback before it goes into the output ring. Their values
+// are kept in the host's storage (WriteToStorage), so they survive restarts of coreaudiod.
 //
 // Timing: GetZeroTimeStamp derives period boundaries (period = QS_ZTS_PERIOD = ring size)
 // from the daemon's clock anchor, so the sample times the HAL passes to DoIOOperation are in
@@ -48,6 +52,7 @@
 #include <xpc/xpc.h>
 
 #include "../common/qs_shm.h"
+#include "qs_volume.h"
 
 // ---------------------------------------------------------------------------------------------
 // Tunables. Latency and safety offsets are FIRST GUESSES, to be tuned on real hardware.
@@ -82,7 +87,12 @@ enum {
     kObjectID_Device       = 2,
     kObjectID_Stream_Input = 3,
     kObjectID_Stream_Output = 4,
+    kObjectID_Volume_Output = 5,
+    kObjectID_Mute_Output   = 6,
 };
+
+#define QS_STORAGE_VOLUME CFSTR("output volume")
+#define QS_STORAGE_MUTE   CFSTR("output mute")
 
 static const UInt32 kSupportedRates[] = { 44100, 48000, 96000 };   // 192 kHz is 2-channel, not offered
 #define QS_NUM_RATES ((UInt32)(sizeof(kSupportedRates) / sizeof(kSupportedRates[0])))
@@ -113,6 +123,12 @@ static _Atomic uint64_t         g_rate_quiet_until;           // mach time
 static _Atomic UInt32           g_io_count;
 static _Atomic bool             g_stream_in_active = true;
 static _Atomic bool             g_stream_out_active = true;
+
+// Software output volume (scalar 0..1) and mute. Written by the HAL property threads, read by
+// the IO thread. g_io_gain is the gain the last WriteMix ended at (IO thread only).
+static _Atomic float            g_volume = 1.0f;
+static _Atomic bool             g_mute;
+static float                    g_io_gain = 1.0f;
 
 // Synthetic clock (used only until the daemon's anchor is valid).
 static _Atomic uint64_t         g_synth_anchor;
@@ -173,6 +189,63 @@ static void qs_notify(AudioObjectID obj, AudioObjectPropertySelector sel) {
     if (!g_host) return;
     AudioObjectPropertyAddress a = { sel, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain };
     g_host->PropertiesChanged(g_host, obj, 1, &a);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Software volume
+// ---------------------------------------------------------------------------------------------
+static void qs_volume_load(void) {
+    if (!g_host) return;
+    CFPropertyListRef v = NULL;
+    if (g_host->CopyFromStorage(g_host, QS_STORAGE_VOLUME, &v) == 0 && v) {
+        float f;
+        if (CFGetTypeID(v) == CFNumberGetTypeID() && CFNumberGetValue((CFNumberRef)v, kCFNumberFloatType, &f))
+            atomic_store(&g_volume, qs_vol_clamp_scalar(f));
+        CFRelease(v);
+    }
+    v = NULL;
+    if (g_host->CopyFromStorage(g_host, QS_STORAGE_MUTE, &v) == 0 && v) {
+        if (CFGetTypeID(v) == CFBooleanGetTypeID()) atomic_store(&g_mute, CFBooleanGetValue((CFBooleanRef)v));
+        CFRelease(v);
+    }
+    g_io_gain = qs_vol_gain(atomic_load(&g_volume), atomic_load(&g_mute));
+    os_log(g_log, "output volume %.1f dB%{public}s", qs_vol_scalar_to_db(atomic_load(&g_volume)),
+           atomic_load(&g_mute) ? " (muted)" : "");
+}
+
+// Persists the current values off the caller's thread (the HAL's property thread).
+static void qs_volume_save(void) {
+    AudioServerPlugInHostRef host = g_host;
+    if (!host) return;
+    dispatch_async(g_queue, ^{
+        float f = atomic_load(&g_volume);
+        CFNumberRef n = CFNumberCreate(NULL, kCFNumberFloatType, &f);
+        if (n) {
+            host->WriteToStorage(host, QS_STORAGE_VOLUME, n);
+            CFRelease(n);
+        }
+        host->WriteToStorage(host, QS_STORAGE_MUTE, atomic_load(&g_mute) ? kCFBooleanTrue : kCFBooleanFalse);
+    });
+}
+
+// Sets the volume scalar; notifies and persists if it changed.
+static void qs_volume_set(float s) {
+    s = qs_vol_clamp_scalar(s);
+    if (atomic_exchange(&g_volume, s) == s) return;
+    if (g_host) {
+        AudioObjectPropertyAddress a[2] = {
+            { kAudioLevelControlPropertyScalarValue, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain },
+            { kAudioLevelControlPropertyDecibelValue, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain },
+        };
+        g_host->PropertiesChanged(g_host, kObjectID_Volume_Output, 2, a);
+    }
+    qs_volume_save();
+}
+
+static void qs_mute_set(bool m) {
+    if (atomic_exchange(&g_mute, m) == m) return;
+    qs_notify(kObjectID_Mute_Output, kAudioBooleanControlPropertyValue);
+    qs_volume_save();
 }
 
 // Ask the HAL to schedule a nominal-rate change. Always asynchronous: the Host may call back
@@ -521,6 +594,7 @@ static OSStatus QS_Initialize(AudioServerPlugInDriverRef inDriver, AudioServerPl
     g_ticks_per_sec = g_ticks_per_ns * 1e9;
 
     g_queue = dispatch_queue_create("com.quadsilicon.driver", DISPATCH_QUEUE_SERIAL);
+    qs_volume_load();
     g_timer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, g_queue);
     // First poll shortly after load: attaches asynchronously, never blocks Initialize.
     dispatch_source_set_timer(g_timer, dispatch_time(DISPATCH_TIME_NOW, 200 * NSEC_PER_MSEC),
@@ -723,6 +797,19 @@ static UInt32 Device_StreamCount(AudioObjectPropertyScope scope) {
     return 0;
 }
 
+// Streams and controls the device owns in a scope (global: all of them).
+static UInt32 Device_OwnedObjects(AudioObjectPropertyScope scope, AudioObjectID ids[4]) {
+    UInt32 n = 0;
+    bool g = scope == kAudioObjectPropertyScopeGlobal;
+    if (g || scope == kAudioObjectPropertyScopeInput) ids[n++] = kObjectID_Stream_Input;
+    if (g || scope == kAudioObjectPropertyScopeOutput) {
+        ids[n++] = kObjectID_Stream_Output;
+        ids[n++] = kObjectID_Volume_Output;
+        ids[n++] = kObjectID_Mute_Output;
+    }
+    return n;
+}
+
 static UInt32 Device_LayoutChannels(AudioObjectPropertyScope scope) {
     return scope == kAudioObjectPropertyScopeInput ? QS_MAX_IN_CH : QS_MAX_OUT_CH;
 }
@@ -776,7 +863,11 @@ static OSStatus Device_GetPropertyDataSize(const AudioObjectPropertyAddress *a, 
     case kAudioObjectPropertyManufacturer:
     case kAudioDevicePropertyDeviceUID:
     case kAudioDevicePropertyModelUID:                  *outDataSize = sizeof(CFStringRef); return 0;
-    case kAudioObjectPropertyOwnedObjects:
+    case kAudioObjectPropertyOwnedObjects: {
+        AudioObjectID ids[4];
+        *outDataSize = Device_OwnedObjects(a->mScope, ids) * (UInt32)sizeof(AudioObjectID);
+        return 0;
+    }
     case kAudioDevicePropertyStreams:                   *outDataSize = Device_StreamCount(a->mScope) * (UInt32)sizeof(AudioObjectID); return 0;
     case kAudioDevicePropertyRelatedDevices:            *outDataSize = sizeof(AudioObjectID); return 0;
     case kAudioDevicePropertyTransportType:
@@ -789,7 +880,7 @@ static OSStatus Device_GetPropertyDataSize(const AudioObjectPropertyAddress *a, 
     case kAudioDevicePropertySafetyOffset:
     case kAudioDevicePropertyIsHidden:
     case kAudioDevicePropertyZeroTimeStampPeriod:       *outDataSize = sizeof(UInt32); return 0;
-    case kAudioObjectPropertyControlList:               *outDataSize = 0; return 0;
+    case kAudioObjectPropertyControlList:               *outDataSize = 2 * sizeof(AudioObjectID); return 0;
     case kAudioDevicePropertyNominalSampleRate:         *outDataSize = sizeof(Float64); return 0;
     case kAudioDevicePropertyAvailableNominalSampleRates: *outDataSize = QS_NUM_RATES * (UInt32)sizeof(AudioValueRange); return 0;
     case kAudioDevicePropertyPreferredChannelsForStereo: *outDataSize = 2 * sizeof(UInt32); return 0;
@@ -837,12 +928,16 @@ static OSStatus Device_GetPropertyData(const AudioObjectPropertyAddress *a, UInt
     }
     case kAudioObjectPropertyOwnedObjects:
     case kAudioDevicePropertyStreams: {
-        AudioObjectID ids[2];
+        AudioObjectID ids[4];
         UInt32 n = 0;
-        if (a->mScope == kAudioObjectPropertyScopeGlobal || a->mScope == kAudioObjectPropertyScopeInput)
-            ids[n++] = kObjectID_Stream_Input;
-        if (a->mScope == kAudioObjectPropertyScopeGlobal || a->mScope == kAudioObjectPropertyScopeOutput)
-            ids[n++] = kObjectID_Stream_Output;
+        if (a->mSelector == kAudioObjectPropertyOwnedObjects) {
+            n = Device_OwnedObjects(a->mScope, ids);
+        } else {
+            if (a->mScope == kAudioObjectPropertyScopeGlobal || a->mScope == kAudioObjectPropertyScopeInput)
+                ids[n++] = kObjectID_Stream_Input;
+            if (a->mScope == kAudioObjectPropertyScopeGlobal || a->mScope == kAudioObjectPropertyScopeOutput)
+                ids[n++] = kObjectID_Stream_Output;
+        }
         UInt32 fit = inDataSize / (UInt32)sizeof(AudioObjectID);
         if (n > fit) n = fit;
         memcpy(outData, ids, n * sizeof(AudioObjectID));
@@ -857,9 +952,14 @@ static OSStatus Device_GetPropertyData(const AudioObjectPropertyAddress *a, UInt
             *outDataSize = 0;
         }
         return 0;
-    case kAudioObjectPropertyControlList:
-        *outDataSize = 0;
+    case kAudioObjectPropertyControlList: {
+        AudioObjectID ids[2] = { kObjectID_Volume_Output, kObjectID_Mute_Output };
+        UInt32 fit = inDataSize / (UInt32)sizeof(AudioObjectID);
+        UInt32 n = fit < 2 ? fit : 2;
+        memcpy(outData, ids, n * sizeof(AudioObjectID));
+        *outDataSize = n * (UInt32)sizeof(AudioObjectID);
         return 0;
+    }
     case kAudioDevicePropertyAvailableNominalSampleRates: {
         UInt32 fit = inDataSize / (UInt32)sizeof(AudioValueRange);
         UInt32 n = fit < QS_NUM_RATES ? fit : QS_NUM_RATES;
@@ -1042,6 +1142,112 @@ static OSStatus Stream_SetPropertyData(AudioObjectID id, const AudioObjectProper
 }
 
 // ---------------------------------------------------------------------------------------------
+// Properties: controls (output volume, output mute)
+// ---------------------------------------------------------------------------------------------
+
+static Boolean Control_HasProperty(AudioObjectID id, const AudioObjectPropertyAddress *a) {
+    switch (a->mSelector) {
+    case kAudioObjectPropertyBaseClass:
+    case kAudioObjectPropertyClass:
+    case kAudioObjectPropertyOwner:
+    case kAudioObjectPropertyOwnedObjects:
+    case kAudioControlPropertyScope:
+    case kAudioControlPropertyElement:
+        return true;
+    case kAudioLevelControlPropertyScalarValue:
+    case kAudioLevelControlPropertyDecibelValue:
+    case kAudioLevelControlPropertyDecibelRange:
+    case kAudioLevelControlPropertyConvertScalarToDecibels:
+    case kAudioLevelControlPropertyConvertDecibelsToScalar:
+        return id == kObjectID_Volume_Output;
+    case kAudioBooleanControlPropertyValue:
+        return id == kObjectID_Mute_Output;
+    }
+    return false;
+}
+
+static Boolean Control_IsSettable(const AudioObjectPropertyAddress *a) {
+    return a->mSelector == kAudioLevelControlPropertyScalarValue ||
+           a->mSelector == kAudioLevelControlPropertyDecibelValue ||
+           a->mSelector == kAudioBooleanControlPropertyValue;
+}
+
+static OSStatus Control_GetPropertyDataSize(AudioObjectID id, const AudioObjectPropertyAddress *a, UInt32 *outDataSize) {
+    if (!Control_HasProperty(id, a)) return kAudioHardwareUnknownPropertyError;
+    switch (a->mSelector) {
+    case kAudioObjectPropertyBaseClass:
+    case kAudioObjectPropertyClass:                          *outDataSize = sizeof(AudioClassID); return 0;
+    case kAudioObjectPropertyOwner:                          *outDataSize = sizeof(AudioObjectID); return 0;
+    case kAudioObjectPropertyOwnedObjects:                   *outDataSize = 0; return 0;
+    case kAudioControlPropertyScope:                         *outDataSize = sizeof(AudioObjectPropertyScope); return 0;
+    case kAudioControlPropertyElement:                       *outDataSize = sizeof(AudioObjectPropertyElement); return 0;
+    case kAudioLevelControlPropertyScalarValue:
+    case kAudioLevelControlPropertyDecibelValue:
+    case kAudioLevelControlPropertyConvertScalarToDecibels:
+    case kAudioLevelControlPropertyConvertDecibelsToScalar:  *outDataSize = sizeof(Float32); return 0;
+    case kAudioLevelControlPropertyDecibelRange:             *outDataSize = sizeof(AudioValueRange); return 0;
+    case kAudioBooleanControlPropertyValue:                  *outDataSize = sizeof(UInt32); return 0;
+    }
+    return kAudioHardwareUnknownPropertyError;
+}
+
+static OSStatus Control_GetPropertyData(AudioObjectID id, const AudioObjectPropertyAddress *a, UInt32 inDataSize,
+                                        UInt32 *outDataSize, void *outData) {
+    if (!Control_HasProperty(id, a)) return kAudioHardwareUnknownPropertyError;
+    bool vol = id == kObjectID_Volume_Output;
+    switch (a->mSelector) {
+    case kAudioObjectPropertyBaseClass:
+        PUT_SCALAR(AudioClassID, vol ? kAudioLevelControlClassID : kAudioBooleanControlClassID);
+    case kAudioObjectPropertyClass:
+        PUT_SCALAR(AudioClassID, vol ? kAudioVolumeControlClassID : kAudioMuteControlClassID);
+    case kAudioObjectPropertyOwner:         PUT_SCALAR(AudioObjectID, kObjectID_Device);
+    case kAudioObjectPropertyOwnedObjects:
+        *outDataSize = 0;
+        return 0;
+    case kAudioControlPropertyScope:        PUT_SCALAR(AudioObjectPropertyScope, kAudioObjectPropertyScopeOutput);
+    case kAudioControlPropertyElement:      PUT_SCALAR(AudioObjectPropertyElement, kAudioObjectPropertyElementMain);
+    case kAudioLevelControlPropertyScalarValue:
+        PUT_SCALAR(Float32, atomic_load(&g_volume));
+    case kAudioLevelControlPropertyDecibelValue:
+        PUT_SCALAR(Float32, qs_vol_scalar_to_db(atomic_load(&g_volume)));
+    case kAudioLevelControlPropertyDecibelRange: {
+        AudioValueRange r = { QS_VOL_MIN_DB, QS_VOL_MAX_DB };
+        PUT_SCALAR(AudioValueRange, r);
+    }
+    // The value to convert comes in through outData.
+    case kAudioLevelControlPropertyConvertScalarToDecibels:
+        if (inDataSize < sizeof(Float32)) return kAudioHardwareBadPropertySizeError;
+        PUT_SCALAR(Float32, qs_vol_scalar_to_db(*(Float32 *)outData));
+    case kAudioLevelControlPropertyConvertDecibelsToScalar:
+        if (inDataSize < sizeof(Float32)) return kAudioHardwareBadPropertySizeError;
+        PUT_SCALAR(Float32, qs_vol_db_to_scalar(*(Float32 *)outData));
+    case kAudioBooleanControlPropertyValue:
+        PUT_SCALAR(UInt32, atomic_load(&g_mute) ? 1 : 0);
+    }
+    return kAudioHardwareUnknownPropertyError;
+}
+
+static OSStatus Control_SetPropertyData(AudioObjectID id, const AudioObjectPropertyAddress *a, UInt32 inDataSize,
+                                        const void *inData) {
+    if (!Control_HasProperty(id, a)) return kAudioHardwareUnknownPropertyError;
+    switch (a->mSelector) {
+    case kAudioLevelControlPropertyScalarValue:
+        if (inDataSize != sizeof(Float32)) return kAudioHardwareBadPropertySizeError;
+        qs_volume_set(*(const Float32 *)inData);
+        return 0;
+    case kAudioLevelControlPropertyDecibelValue:
+        if (inDataSize != sizeof(Float32)) return kAudioHardwareBadPropertySizeError;
+        qs_volume_set(qs_vol_db_to_scalar(*(const Float32 *)inData));
+        return 0;
+    case kAudioBooleanControlPropertyValue:
+        if (inDataSize != sizeof(UInt32)) return kAudioHardwareBadPropertySizeError;
+        qs_mute_set(*(const UInt32 *)inData != 0);
+        return 0;
+    }
+    return kAudioHardwareUnsupportedOperationError;
+}
+
+// ---------------------------------------------------------------------------------------------
 // Property dispatch
 // ---------------------------------------------------------------------------------------------
 static bool qs_is_stream(AudioObjectID id) { return id == kObjectID_Stream_Input || id == kObjectID_Stream_Output; }
@@ -1055,6 +1261,8 @@ static Boolean QS_HasProperty(AudioServerPlugInDriverRef inDriver, AudioObjectID
     case kObjectID_Device:        return Device_HasProperty(inAddress);
     case kObjectID_Stream_Input:
     case kObjectID_Stream_Output: return Stream_HasProperty(inAddress);
+    case kObjectID_Volume_Output:
+    case kObjectID_Mute_Output:   return Control_HasProperty(inObjectID, inAddress);
     }
     return false;
 }
@@ -1080,6 +1288,11 @@ static OSStatus QS_IsPropertySettable(AudioServerPlugInDriverRef inDriver, Audio
                          inAddress->mSelector == kAudioStreamPropertyVirtualFormat ||
                          inAddress->mSelector == kAudioStreamPropertyPhysicalFormat;
         return 0;
+    case kObjectID_Volume_Output:
+    case kObjectID_Mute_Output:
+        if (!Control_HasProperty(inObjectID, inAddress)) return kAudioHardwareUnknownPropertyError;
+        *outIsSettable = Control_IsSettable(inAddress);
+        return 0;
     }
     return kAudioHardwareBadObjectError;
 }
@@ -1095,6 +1308,8 @@ static OSStatus QS_GetPropertyDataSize(AudioServerPlugInDriverRef inDriver, Audi
     case kObjectID_Device: return Device_GetPropertyDataSize(inAddress, outDataSize);
     case kObjectID_Stream_Input:
     case kObjectID_Stream_Output: return Stream_GetPropertyDataSize(inAddress, outDataSize);
+    case kObjectID_Volume_Output:
+    case kObjectID_Mute_Output:   return Control_GetPropertyDataSize(inObjectID, inAddress, outDataSize);
     }
     return kAudioHardwareBadObjectError;
 }
@@ -1113,6 +1328,9 @@ static OSStatus QS_GetPropertyData(AudioServerPlugInDriverRef inDriver, AudioObj
     case kObjectID_Stream_Input:
     case kObjectID_Stream_Output:
         return Stream_GetPropertyData(inObjectID, inAddress, inDataSize, outDataSize, outData);
+    case kObjectID_Volume_Output:
+    case kObjectID_Mute_Output:
+        return Control_GetPropertyData(inObjectID, inAddress, inDataSize, outDataSize, outData);
     }
     return kAudioHardwareBadObjectError;
 }
@@ -1137,6 +1355,9 @@ static OSStatus QS_SetPropertyData(AudioServerPlugInDriverRef inDriver, AudioObj
             OSStatus e = Stream_SetPropertyData(inObjectID, inAddress, inDataSize, inData);
             return e == kAudioHardwareUnknownPropertyError ? kAudioHardwareUnsupportedOperationError : e;
         }
+    case kObjectID_Volume_Output:
+    case kObjectID_Mute_Output:
+        return Control_SetPropertyData(inObjectID, inAddress, inDataSize, inData);
     }
     return kAudioHardwareBadObjectError;
 }
@@ -1268,14 +1489,17 @@ static void qs_ring_read_in(const struct qs_shm *s, uint64_t a, uint64_t b, floa
     }
 }
 
-// Copies src (interleaved, QS_MAX_OUT_CH) into the output ring at device frames [a, b).
-static void qs_ring_write_out(struct qs_shm *s, uint64_t a, uint64_t b, const float *src) {
+// Copies src (interleaved, QS_MAX_OUT_CH) into the output ring at device frames [a, b), with
+// the volume ramp g0 -> g1 over the n-frame IO buffer; src[0] is frame k0 of that buffer.
+static void qs_ring_write_out(struct qs_shm *s, uint64_t a, uint64_t b, const float *src,
+                              uint64_t k0, UInt32 n, float g0, float g1) {
     while (a < b) {
         uint64_t idx = a & QS_RING_MASK;
         uint64_t chunk = b - a;
         if (chunk > QS_RING_FRAMES - idx) chunk = QS_RING_FRAMES - idx;
-        memcpy(&s->out_ring[idx * QS_MAX_OUT_CH], src, (size_t)chunk * QS_MAX_OUT_CH * sizeof(float));
+        qs_vol_copy(&s->out_ring[idx * QS_MAX_OUT_CH], src, chunk, QS_MAX_OUT_CH, k0, n, g0, g1);
         src += chunk * QS_MAX_OUT_CH;
+        k0 += chunk;
         a += chunk;
     }
 }
@@ -1305,6 +1529,12 @@ static void qs_do_read_input(float *buf, UInt32 n, Float64 sampleTime) {
 }
 
 static void qs_do_write_mix(const float *buf, UInt32 n, Float64 sampleTime) {
+    // Ramp from the gain the previous buffer ended at to the current setting.
+    float g0 = g_io_gain;
+    float g1 = qs_vol_gain(atomic_load_explicit(&g_volume, memory_order_relaxed),
+                           atomic_load_explicit(&g_mute, memory_order_relaxed));
+    g_io_gain = g1;
+
     struct qs_shm *s = atomic_load_explicit(&g_shm, memory_order_acquire);
     if (!s || !(sampleTime >= 0.0)) return;
     uint64_t T = (uint64_t)sampleTime;
@@ -1315,7 +1545,7 @@ static void qs_do_write_mix(const float *buf, UInt32 n, Float64 sampleTime) {
     uint64_t a = T > r ? T : r;
     uint64_t b = end < hi ? end : hi;
     if (a >= b) return;
-    qs_ring_write_out(s, a, b, buf + (a - T) * QS_MAX_OUT_CH);
+    qs_ring_write_out(s, a, b, buf + (a - T) * QS_MAX_OUT_CH, a - T, n, g0, g1);
     atomic_thread_fence(memory_order_release);
 }
 
